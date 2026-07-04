@@ -26,7 +26,7 @@
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 test/config.test.js test/security.test.js test/recommendation.test.js test/phase9.test.js test/http.integration.test.js test/booking.integration.test.js"
   },
   "dependencies": {
-    "express": "^4.18.2",
+    "express": "^5.2.1",
     "mysql2": "^3.22.3",
     "qrcode": "^1.5.4"
   }
