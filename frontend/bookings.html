@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Bookings — SmartFlix</title>
+    <meta name="description" content="View all your SmartFlix movie ticket bookings in one place.">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .e-ticket {
+            background: linear-gradient(135deg, rgba(20,5,50,0.85), rgba(5,0,20,0.97));
+            border-radius: var(--radius-lg);
+            margin-bottom: 1.5rem;
+            border: 1.5px solid rgba(0,240,255,0.18);
+            overflow: hidden;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+            transition: var(--transition);
+            display: flex;
+            position: relative;
+        }
+        .e-ticket:hover {
+            border-color: rgba(0,240,255,0.4);
+            box-shadow: 0 12px 45px rgba(0,0,0,0.65), 0 0 30px rgba(0,240,255,0.08);
+            transform: translateY(-3px);
+        }
+        /* Left accent bar with gradient */
+        .e-ticket::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 5px; height: 100%;
+            background: linear-gradient(to bottom, var(--accent), var(--cyan), var(--neon-purple));
+        }
+        /* Perforated tear-line on right */
+        .ticket-left {
+            flex: 1;
+            padding: 1.8rem 1.8rem 1.8rem 2.4rem;
+        }
+        .ticket-right {
+            width: 130px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-left: 2px dashed rgba(255,255,255,0.12);
+            padding: 1.2rem;
+            gap: 10px;
+            flex-shrink: 0;
+            background: rgba(0,0,0,0.2);
+        }
+        .ticket-movie-name {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: #fff;
+            margin-bottom: 6px;
+        }
+        .ticket-detail-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        .ticket-detail-row strong { color: rgba(255,255,255,0.85); font-weight: 700; }
+        .ticket-seat-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--accent), #bf00ff);
+            color: #fff;
+            padding: 3px 14px;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            margin-top: 4px;
+            box-shadow: 0 3px 10px var(--accent-glow);
+        }
+        .ticket-price {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 900;
+            color: var(--green);
+            text-shadow: 0 0 15px var(--green-glow);
+            text-align: center;
+        }
+        .ticket-id {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+            font-weight: 700;
+            text-align: center;
+        }
+        .ticket-payment-pill {
+            background: rgba(0,240,255,0.12);
+            border: 1px solid rgba(0,240,255,0.25);
+            color: var(--cyan);
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        /* Dotted circle punch holes */
+        .ticket-left::before,
+        .ticket-left::after {
+            content: '';
+            position: absolute;
+            width: 22px; height: 22px;
+            background: var(--bg-primary);
+            border-radius: 50%;
+            right: 119px;
+        }
+        .ticket-left::before { top: -11px; }
+        .ticket-left::after  { bottom: -11px; }
+
+        .bookings-hero {
+            background: linear-gradient(135deg, rgba(204,12,57,0.15), rgba(26,60,143,0.15));
+            border: 1.5px solid rgba(255,255,255,0.08);
+            border-radius: var(--radius-lg);
+            padding: 2rem 2.5rem;
+            margin-bottom: 2.5rem;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .bookings-hero-icon { font-size: 3rem; }
+        .bookings-hero h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .bookings-hero p { color: var(--text-secondary); font-size: 0.95rem; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="brand">Smart<span>Flix</span></a>
+        <div class="nav-controls">
+            <div class="nav-links">
+                <a href="/">Movies</a>
+                <a href="/bookings.html" class="active">My Bookings</a>
+            </div>
+            <div id="auth-area"></div>
+        </div>
+    </nav>
+
+    <div class="container" style="padding-top: 9rem;">
+
+        <!-- Bookings hero header -->
+        <div class="bookings-hero">
+            <div class="bookings-hero-icon">🎟</div>
+            <div>
+                <h2>My Bookings</h2>
+                <p>Your complete cinema history — all confirmed tickets in one place.</p>
+            </div>
+        </div>
+
+        <div id="bookings-list"><div class="spinner"></div></div>
+
+        <!-- Bottom CTA -->
+        <div style="text-align:center; margin-top:3rem; padding:2rem; border-top:1px solid rgba(255,255,255,0.06);">
+            <p style="color:var(--text-secondary); margin-bottom:1rem;">Ready for your next movie?</p>
+            <a href="/" style="display:inline-block; background:linear-gradient(135deg,var(--accent),#bf00ff); color:#fff; padding:14px 40px; border-radius:30px; font-weight:900; text-decoration:none; font-size:1.05rem; box-shadow:0 4px 22px var(--accent-glow); transition:all 0.3s ease;"
+               onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                🎬 Browse Movies
+            </a>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
+    <script>
+        async function loadBookings() {
+            await session.ready;
+            const u = session.user;
+            const list = document.getElementById('bookings-list');
+
+            if (!u) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div style="font-size:4rem; margin-bottom:1rem;">🔐</div>
+                        <h3>Login to View Bookings</h3>
+                        <p>Please <a href="/auth.html" style="color:var(--accent); font-weight:700;">login</a> to see your booking history.</p>
+                    </div>`;
+                return;
+            }
+
+            try {
+                const bookings = await api.get('/bookings');
+
+                if (bookings.error) {
+                    renderError(list, bookings.error, loadBookings);
+                    return;
+                }
+
+                if (!bookings.length) {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <div style="font-size:4rem; margin-bottom:1rem;">🎭</div>
+                            <h3>No Bookings Yet</h3>
+                            <p>Your confirmed tickets will appear here. <a href="/" style="color:var(--accent); font-weight:700;">Browse movies</a> to get started!</p>
+                        </div>`;
+                    return;
+                }
+
+                list.innerHTML = bookings.map(b => {
+                    const showDate = new Date(b.show_date);
+                    const formattedDate = showDate.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                    const isUpcoming = showDate >= new Date();
+                    const isCancelled = b.order_status === 'cancelled';
+                    return `
+                    <div class="e-ticket">
+                        <div class="ticket-left">
+                            <div class="ticket-movie-name">🎬 ${escapeHtml(b.movie_name)}</div>
+                            <div class="ticket-detail-row">📍 <strong>${escapeHtml(b.theatre_name)}</strong> — ${escapeHtml(b.location)}</div>
+                            <div class="ticket-detail-row">🗓 <strong>${formattedDate}</strong></div>
+                            <div class="ticket-detail-row">🕐 <strong>${escapeHtml(b.show_time)}</strong></div>
+                            <div style="margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <span class="ticket-seat-badge">💺 ${escapeHtml(b.seat_number)}</span>
+                                <span class="ticket-payment-pill">💳 ${escapeHtml(b.payment_mode || 'N/A')}</span>
+                                ${isCancelled ? '<span style="background:rgba(255,0,85,.14);color:var(--accent);padding:3px 10px;border-radius:10px;font-size:.72rem;font-weight:800">CANCELLED · REFUNDED</span>' : isUpcoming ? '<span style="background:rgba(0,255,136,0.15);border:1px solid rgba(0,255,136,0.3);color:var(--green);padding:3px 10px;border-radius:10px;font-size:0.72rem;font-weight:800;">UPCOMING</span>' : '<span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:var(--text-secondary);padding:3px 10px;border-radius:10px;font-size:0.72rem;font-weight:700;">COMPLETED</span>'}
+                            </div>
+                        </div>
+                        <div class="ticket-right">
+                            <div class="ticket-price">₹${b.total_price}</div>
+                            <div class="ticket-id">BOOKING<br>#${b.booking_id}</div>
+                            ${b.source === 'modern' && !isCancelled ? `<a href="/ticket.html?order_id=${encodeURIComponent(b.booking_id)}" class="btn btn-primary btn-sm" style="margin-top:12px;display:inline-block">QR Ticket</a>` : ''}
+                            ${b.can_cancel ? `<button class="btn btn-sm" style="margin-top:8px;background:transparent;border:1px solid var(--accent);color:var(--accent)" onclick="cancelBooking('${escapeHtml(b.booking_id)}')">Cancel & Refund</button>` : ''}
+                        </div>
+                    </div>`;
+                }).join('');
+            } catch(err) {
+                console.error(err);
+                renderError(list, 'Bookings could not be loaded.', loadBookings);
+            }
+        }
+
+        async function cancelBooking(orderId) {
+            const approved = await confirmAction({
+                title: 'Cancel this booking?',
+                message: 'The seats will be released and the mock payment record will be marked as refunded. This cannot be undone.',
+                confirmLabel: 'Cancel & Refund',
+                danger: true
+            });
+            if (!approved) return;
+            const result = await api.post(`/orders/${encodeURIComponent(orderId)}/cancel`, { reason: 'Cancelled from booking history' });
+            showToast(result.error || 'Booking cancelled and refund recorded', result.error ? 'error' : 'success');
+            if (!result.error) loadBookings();
+        }
+
+        loadBookings();
+    </script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Show - SmartFlix</title>
+    <meta name="description" content="Select your preferred show timing and theatre for an amazing cinema experience.">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <a href="/" class="brand">Smart<span>Flix</span></a>
+        <div class="nav-controls">
+            <div id="city-display" class="city-selector" style="background-image:none; padding-right:15px; border:none;">
+                Loading City...
+            </div>
+            <div class="nav-links" id="auth-area"></div>
+        </div>
+    </nav>
+
+    <div class="container" style="padding-top: 9rem;">
+
+        <!-- Back link -->
+        <a href="/" style="color:var(--text-secondary); text-decoration:none; margin-bottom:20px; display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:0.95rem; transition:color 0.2s;"
+           onmouseover="this.style.color='white'" onmouseout="this.style.color='var(--text-secondary)'">
+            ← Back to Movies
+        </a>
+
+        <!-- Movie Info Card (injected dynamically) -->
+        <div id="movie-info-card" class="movie-info-card" style="margin-top:16px; display:none;">
+            <img id="movie-thumb" class="movie-thumb" src="" alt="">
+            <div class="movie-info-text">
+                <h3 id="movie-name-heading">Loading...</h3>
+                <div style="color:var(--text-secondary); font-size:0.95rem;" id="movie-meta-line">—</div>
+                <div class="star-rating-row">
+                    <span class="stars-filled" id="movie-stars">—</span>
+                    <span class="rating-num" id="movie-rating-num">—</span>
+                </div>
+                <div class="genre-pills" id="movie-genre-pills"></div>
+            </div>
+        </div>
+
+        <!-- Page Title -->
+        <div class="section-header" style="margin-top: 1.5rem; margin-bottom: 1rem;">
+            <h2 id="page-title" style="font-family:'Space Grotesk',sans-serif; font-size:2rem; font-weight:900; background:linear-gradient(135deg,var(--accent),var(--cyan)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;">
+                Available Shows
+            </h2>
+        </div>
+
+        <!-- Date Tabs -->
+        <div class="date-tabs" id="date-tabs">
+            <!-- Injected dynamically -->
+        </div>
+
+        <!-- Theatre List -->
+        <div id="theatre-list">
+            <div class="spinner"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="js/api.js"></script>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const movieId = params.get('movie_id');
+        const city = localStorage.getItem('smb_city') || '';
+        let allShows = [];
+        let selectedDate = null;
+
+        document.getElementById('city-display').textContent = city ? `📍 ${city}` : '📍 All Cities';
+
+        // Build date tabs for next 7 days
+        function buildDateTabs(shows) {
+            const dates = [...new Set(shows.map(s => s.show_date.split('T')[0]))].sort();
+            const tabsEl = document.getElementById('date-tabs');
+            if (!dates.length) { tabsEl.style.display = 'none'; return; }
+            selectedDate = dates[0];
+            const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+            const today = new Date();
+            const tomorrow = new Date(today);
+            tomorrow.setDate(today.getDate() + 1);
+            const localDateKey = value => [
+                value.getFullYear(),
+                String(value.getMonth() + 1).padStart(2, '0'),
+                String(value.getDate()).padStart(2, '0')
+            ].join('-');
+            const todayKey = localDateKey(today);
+            const tomorrowKey = localDateKey(tomorrow);
+            tabsEl.innerHTML = dates.map((d, i) => {
+                const dt = new Date(d + 'T00:00:00');
+                const dayName = d === todayKey ? 'Today' : d === tomorrowKey ? 'Tomorrow' : dayNames[dt.getDay()];
+                const dayNum = dt.getDate();
+                const monthAbbr = dt.toLocaleString('en-IN', { month: 'short' });
+                return `<button class="date-tab ${i === 0 ? 'active' : ''}" onclick="selectDate('${d}', this)">
+                    <div class="dt-day">${dayName}</div>
+                    <div class="dt-date">${dayNum} ${monthAbbr}</div>
+                </button>`;
+            }).join('');
+        }
+
+        function selectDate(date, btn) {
+            selectedDate = date;
+            document.querySelectorAll('.date-tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            renderTheatres();
+        }
+
+        async function loadShows() {
+            try {
+                allShows = await api.getShows(movieId, city);
+                const list = document.getElementById('theatre-list');
+
+                if (allShows.error) {
+                    renderError(list, allShows.error, loadShows);
+                    return;
+                }
+
+                if (!allShows || allShows.length === 0) {
+                    const showsElsewhere = city ? await api.getShows(movieId, null) : [];
+                    const elsewhereMessage = Array.isArray(showsElsewhere) && showsElsewhere.length
+                        ? `<p>Shows are available in other cities.</p><button class="btn-block" style="max-width:240px;margin:20px auto 0" onclick="localStorage.removeItem('smb_city');location.reload()">View all cities</button>`
+                        : '<p>No upcoming shows have been scheduled for this movie yet.</p>';
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <h3>No shows available</h3>
+                            <p>We couldn't find any shows for this movie ${city ? 'in ' + escapeHtml(city) : ''}.</p>
+                            ${elsewhereMessage}
+                            <a href="/" class="btn-block" style="display:inline-block; max-width:200px; margin-top:20px; text-decoration:none; text-align:center;">Go Back</a>
+                        </div>`;
+                    return;
+                }
+
+                const movieData = allShows[0];
+                await session.ready;
+                if (session.user) api.post('/behavior-events', { event_type: 'movie_view', movie_id: movieData.movie_id, metadata: { surface: 'show_selection' } });
+                document.getElementById('page-title').textContent = `${movieData.movie_name} — Select Show`;
+
+                // Fill movie info card
+                const card = document.getElementById('movie-info-card');
+                card.style.display = 'flex';
+                document.getElementById('movie-name-heading').textContent = movieData.movie_name;
+                document.getElementById('movie-meta-line').textContent = `${movieData.duration_min} min · ${movieData.language || 'Hindi'}`;
+                const thumb = document.getElementById('movie-thumb');
+                if (movieData.poster_url) {
+                    thumb.src = posterImageUrl(movieData.poster_url);
+                } else { thumb.src = POSTER_FALLBACK_URL; }
+
+                const ratingNum = movieData.rating;
+                const starsCount = Math.round(ratingNum / 2);
+                document.getElementById('movie-stars').textContent = '★'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
+                document.getElementById('movie-rating-num').textContent = `${ratingNum}/10 catalogue rating`;
+
+                const pills = document.getElementById('movie-genre-pills');
+                const genres = (movieData.genre || '').split('/').map(g => g.trim());
+                pills.innerHTML = genres.map(g => `<span class="genre-pill">${escapeHtml(g)}</span>`).join('') +
+                    `<span class="genre-pill" style="background:rgba(0,240,255,0.1);border-color:rgba(0,240,255,0.3);color:var(--cyan);">${escapeHtml(movieData.language || 'Hindi')}</span>`;
+
+                buildDateTabs(allShows);
+                renderTheatres();
+            } catch (err) {
+                console.error("Failed to load shows", err);
+                renderError(document.getElementById('theatre-list'), 'Shows could not be loaded.', loadShows);
+            }
+        }
+
+        function renderTheatres() {
+            const list = document.getElementById('theatre-list');
+            const filtered = selectedDate
+                ? allShows.filter(s => (s.show_date || '').startsWith(selectedDate))
+                : allShows;
+
+            if (!filtered.length) {
+                list.innerHTML = `<div style="text-align:center; padding:3rem; color:var(--text-secondary);">No shows on this date. Try another day.</div>`;
+                return;
+            }
+
+            const theatreGroups = {};
+            filtered.forEach(show => {
+                if (!theatreGroups[show.theatre_id]) {
+                    theatreGroups[show.theatre_id] = { name: show.theatre_name, location: show.location, city: show.city, shows: [] };
+                }
+                theatreGroups[show.theatre_id].shows.push(show);
+            });
+
+            list.innerHTML = Object.values(theatreGroups).map(theatre => `
+                <div class="theatre-card">
+                    <div class="theatre-header">
+                        <div>
+                            <div class="theatre-name">🎭 ${escapeHtml(theatre.name)}</div>
+                            <div class="theatre-location">📍 ${escapeHtml(theatre.location)}, ${escapeHtml(theatre.city)}</div>
+                        </div>
+                        <div class="theatre-city-badge">${escapeHtml(theatre.city)}</div>
+                    </div>
+                    <div class="shows-grid">
+                        ${theatre.shows.map(s => `
+                            <button class="show-time-btn" onclick="window.location.href='/seats.html?show_id=${s.show_id}'">
+                                <div class="time">${s.show_time}</div>
+                                <div class="price">₹${s.effective_price} Onwards</div>
+                            </button>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        loadShows();
+    </script>
+</body>
+</html>

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login / Register - SmartFlix</title>
+    <meta name="description" content="Login or create your SmartFlix account to book movie tickets instantly.">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .auth-page {
+            min-height: 100vh;
+            display: flex;
+            align-items: stretch;
+        }
+
+        /* LEFT PANEL — cinema branding */
+        .auth-left {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 4rem;
+            background: linear-gradient(135deg, #0a001e 0%, #1a0035 50%, #0a0010 100%);
+            border-right: 1px solid rgba(255,0,102,0.15);
+            position: relative;
+            overflow: hidden;
+        }
+        .auth-left::before {
+            content: '';
+            position: absolute;
+            top: -20%; left: -20%;
+            width: 70%; height: 70%;
+            background: radial-gradient(circle, rgba(204,12,57,0.2), transparent 60%);
+        }
+        .auth-left::after {
+            content: '';
+            position: absolute;
+            bottom: -10%; right: -10%;
+            width: 60%; height: 60%;
+            background: radial-gradient(circle, rgba(0,240,255,0.12), transparent 60%);
+        }
+        .auth-left-content { position: relative; z-index: 2; }
+        .auth-logo {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.8rem;
+            font-weight: 900;
+            color: #fff;
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(255,0,102,0.4);
+            margin-bottom: 1rem;
+        }
+        .auth-logo span { color: var(--accent); }
+        .auth-tagline {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: rgba(255,255,255,0.85);
+            line-height: 1.4;
+            margin-bottom: 2rem;
+            max-width: 400px;
+        }
+        .auth-tagline em { color: var(--cyan); font-style: normal; }
+        .auth-features {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            margin-bottom: 3rem;
+        }
+        .auth-feature {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .auth-feature-icon {
+            width: 42px; height: 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+        .auth-feature-icon.red   { background: rgba(204,12,57,0.25);  border: 1px solid rgba(204,12,57,0.4); }
+        .auth-feature-icon.blue  { background: rgba(26,60,143,0.35);  border: 1px solid rgba(26,60,143,0.5); }
+        .auth-feature-icon.teal  { background: rgba(0,240,255,0.12);  border: 1px solid rgba(0,240,255,0.25); }
+        .auth-feature-text strong {
+            display: block;
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: #fff;
+        }
+        .auth-feature-text span {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+        .auth-promo-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(204,12,57,0.2);
+            border: 1px dashed rgba(204,12,57,0.6);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 14px;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+        .auth-promo-pill span { color: var(--gold); font-weight: 900; }
+
+        /* RIGHT PANEL — form */
+        .auth-right {
+            width: 480px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem 2.5rem;
+            background: rgba(5,0,16,0.98);
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 400px;
+        }
+        .auth-card-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 900;
+            margin-bottom: 6px;
+            color: #fff;
+        }
+        .auth-card-sub {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+        .auth-tabs {
+            display: flex;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            gap: 0;
+        }
+        .auth-tabs button {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 1rem;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .auth-tabs button.active { color: var(--cyan); }
+        .auth-tabs button.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px; left: 0;
+            width: 100%; height: 3px;
+            background: linear-gradient(90deg, var(--accent), var(--cyan));
+            box-shadow: 0 0 10px var(--cyan-glow);
+        }
+        .form-group { margin-bottom: 1.2rem; }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1.5px solid rgba(255,255,255,0.1);
+            border-radius: var(--radius-md);
+            color: white;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+        .form-group input::placeholder { color: rgba(201,160,240,0.4); }
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--cyan);
+            box-shadow: 0 0 18px rgba(0,240,255,0.2);
+            background: rgba(0,240,255,0.04);
+        }
+        .btn-auth {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, var(--accent), #bf00ff);
+            color: white;
+            border: none;
+            border-radius: var(--radius-md);
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 800;
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: 0 4px 22px var(--accent-glow);
+            margin-top: 0.5rem;
+        }
+        .btn-auth:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 35px var(--accent-glow);
+            filter: brightness(1.1);
+        }
+        .btn-auth.btn-login-style {
+            background: linear-gradient(135deg, var(--cyan), var(--green));
+            color: #000;
+            box-shadow: 0 4px 22px var(--cyan-glow);
+        }
+        .demo-creds {
+            margin-top: 1.5rem;
+            padding: 12px 16px;
+            background: rgba(0,240,255,0.06);
+            border: 1px solid rgba(0,240,255,0.15);
+            border-radius: var(--radius-md);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+        .demo-creds strong { color: var(--cyan); }
+
+        @media (max-width: 900px) {
+            .auth-page { flex-direction: column; }
+            .auth-left { padding: 3rem 2rem; flex: none; }
+            .auth-right { width: 100%; padding: 2rem 1.5rem; }
+        }
+        @media (max-width: 480px) {
+            .auth-left { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="auth-page" style="padding-top: 38px;">
+
+        <!-- LEFT: Cinema Branding -->
+        <div class="auth-left">
+            <div class="auth-left-content">
+                <div class="auth-logo">Smart<span>Flix</span></div>
+                <div class="auth-tagline">
+                    A dependable way to book<br><em>movie tickets.</em>
+                </div>
+                <div class="auth-features">
+                    <div class="auth-feature">
+                        <div class="auth-feature-icon red">💺</div>
+                        <div class="auth-feature-text">
+                            <strong>Explainable Seat Recommendations</strong>
+                            <span>A preference-based scorer ranks available seats.</span>
+                        </div>
+                    </div>
+                    <div class="auth-feature">
+                        <div class="auth-feature-icon blue">⚡</div>
+                        <div class="auth-feature-text">
+                            <strong>Five-minute Seat Holds</strong>
+                            <span>Your selected seats are temporarily protected during checkout.</span>
+                        </div>
+                    </div>
+                    <div class="auth-feature">
+                        <div class="auth-feature-icon teal">🔒</div>
+                        <div class="auth-feature-text">
+                            <strong>Zero Double-Booking</strong>
+                            <span>Pessimistic locking ensures your seat is always yours.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: Auth Forms -->
+        <div class="auth-right">
+            <div class="auth-card">
+                <div class="auth-card-title">Welcome Back 👋</div>
+                <div class="auth-card-sub">Sign in to continue booking tickets</div>
+
+                <div class="auth-tabs">
+                    <button id="tab-login" class="active" onclick="showTab('login')">Login</button>
+                    <button id="tab-register" onclick="showTab('register')">Register</button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="login-form" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="login-email">Email or Phone</label>
+                        <input type="text" id="login-email" placeholder="you@email.com or 9876543210" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-pass">Password</label>
+                        <input type="password" id="login-pass" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn-auth btn-login-style" id="login-btn">Access Account →</button>
+                    <button type="button" onclick="requestPasswordReset()" style="width:100%;margin-top:10px;background:transparent;border:0;color:var(--cyan);cursor:pointer">Forgot password?</button>
+
+                    <div class="demo-creds">
+                        <strong>🔑 Demo Credentials:</strong><br>
+                        Admin: <strong>admin@smartflix.com</strong> / admin123<br>
+                        User: <strong>rahul@email.com</strong> / password123
+                    </div>
+                </form>
+
+                <!-- Register Form -->
+                <form id="register-form" style="display:none" onsubmit="handleRegister(event)">
+                    <div class="form-group">
+                        <label for="reg-name">Full Name</label>
+                        <input type="text" id="reg-name" placeholder="John Doe" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-email">Email Address</label>
+                        <input type="email" id="reg-email" placeholder="you@email.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-phone">Phone Number (Optional)</label>
+                        <input type="tel" id="reg-phone" placeholder="9876543210">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-pass">Password</label>
+                        <input type="password" id="reg-pass" placeholder="••••••••" minlength="8" maxlength="128" required>
+                    </div>
+                    <button type="submit" class="btn-auth" id="register-btn">Create Account →</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="js/api.js"></script>
+    <script>
+        function showTab(tab) {
+            document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+            document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+            document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+            document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+            const cardSub = document.querySelector('.auth-card-sub');
+            const cardTitle = document.querySelector('.auth-card-title');
+            if (tab === 'register') {
+                cardTitle.textContent = 'Create Account 🎬';
+                cardSub.textContent = 'Join SmartFlix and start booking instantly';
+            } else {
+                cardTitle.textContent = 'Welcome Back 👋';
+                cardSub.textContent = 'Sign in to continue booking tickets';
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('login-btn');
+            btn.textContent = 'Authenticating...';
+            btn.disabled = true;
+            const identifier = document.getElementById('login-email').value;
+            const password = document.getElementById('login-pass').value;
+            try {
+                const res = await api.post('/login', { identifier, password });
+                if (res.error) {
+                    showToast(res.error, 'error');
+                    btn.textContent = 'Access Account →';
+                    btn.disabled = false;
+                    return;
+                }
+                session.user = res.user;
+                showToast(`Welcome back, ${res.user.name}! 🎬`, 'success');
+                setTimeout(() => { window.location.href = '/'; }, 1200);
+            } catch (err) {
+                showToast('Login failed. Server error.', 'error');
+                btn.textContent = 'Access Account →';
+                btn.disabled = false;
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const btn = document.getElementById('register-btn');
+            btn.textContent = 'Creating Account...';
+            btn.disabled = true;
+            const name = document.getElementById('reg-name').value;
+            const email = document.getElementById('reg-email').value;
+            const phone = document.getElementById('reg-phone').value;
+            const password = document.getElementById('reg-pass').value;
+            try {
+                const res = await api.post('/register', { name, email, phone, password });
+                if (res.error) {
+                    showToast(res.error, 'error');
+                    btn.textContent = 'Create Account →';
+                    btn.disabled = false;
+                    return;
+                }
+                session.user = res.user;
+                showToast('Account created! Welcome to SmartFlix 🎉', 'success');
+                setTimeout(() => { window.location.href = '/'; }, 1200);
+            } catch (err) {
+                showToast('Registration failed. Server error.', 'error');
+                btn.textContent = 'Create Account →';
+                btn.disabled = false;
+            }
+        }
+
+        async function requestPasswordReset() {
+            const email = await inputAction({ title: 'Reset password', label: 'Account email', type: 'email', autocomplete: 'email' });
+            if (!email) return;
+            const result = await api.post('/password-reset/request', { email });
+            showToast(result.message || result.error, result.error ? 'error' : 'success');
+            if (result.development_token) {
+                const password = await inputAction({ title: 'Choose a new password', label: 'New password (minimum 8 characters)', type: 'password', autocomplete: 'new-password', minLength: 8 });
+                if (!password) return;
+                const confirmed = await api.post('/password-reset/confirm', { token: result.development_token, new_password: password });
+                showToast(confirmed.message || confirmed.error, confirmed.error ? 'error' : 'success');
+            }
+        }
+    </script>
+</body>
+</html>

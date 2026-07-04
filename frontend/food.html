@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snacks & Beverages - SmartFlix</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <nav class="navbar" id="navbar">
+        <a href="/" class="brand">Smart<span>Flix</span></a>
+        <div class="nav-controls">
+            <div class="nav-links" id="auth-area"></div>
+        </div>
+    </nav>
+
+    <div class="container-inner" style="padding-top: 9rem; max-width: 1400px; display: flex; gap: 40px; flex-wrap: wrap;">
+        
+        <!-- Left: Food Menu -->
+        <div style="flex: 1; min-width: 600px;">
+            <div class="section-header">
+                <div>
+                    <button type="button" class="back-link" onclick="releaseHoldAndReturn()">&larr; Back to Seats</button>
+                    <h2 class="genre-title">Snacks & Beverages</h2>
+                    <p style="color: var(--text-secondary); font-size: 1.1rem; margin-top: 5px;">Make your movie experience even better.</p>
+                </div>
+            </div>
+
+            <!-- Categories will be generated dynamically -->
+            <div id="food-container">
+                <div class="spinner">Loading Menu...</div>
+            </div>
+        </div>
+
+        <!-- Right: Order Summary Sidebar -->
+        <div style="width: 400px;">
+            <div class="summary-panel" style="position: sticky; top: 120px; flex-direction: column; align-items: stretch; gap: 15px;">
+                <h3 style="font-family: 'Space Grotesk'; font-size: 1.5rem; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">Order Summary</h3>
+                
+                <div id="seat-summary" style="margin-bottom: 15px;">
+                    <!-- Seats summary injected here -->
+                </div>
+
+                <div id="food-summary" style="border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 15px; min-height: 50px;">
+                    <!-- Food items injected here -->
+                    <div style="color: var(--text-secondary); text-align: center; font-size: 0.9rem;">No food added yet.</div>
+                </div>
+
+                <div style="border-top: 1px solid var(--cyan); padding-top: 15px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 700; font-size: 1.2rem; color: var(--text-primary);">Subtotal</span>
+                    <span id="grand-total" style="font-weight: 900; font-size: 1.8rem; color: var(--cyan);">₹0</span>
+                </div>
+
+                <div class="form-group" style="margin-top:12px">
+                    <label for="coupon-code" style="color:var(--text-secondary);font-size:.9rem;display:block;margin-bottom:5px">Coupon</label>
+                    <input id="coupon-code" class="form-control" maxlength="30" placeholder="Try FIRST50" style="text-transform:uppercase">
+                    <small style="color:var(--text-secondary)">Final discount, ₹20 convenience fee and GST are calculated securely by the server.</small>
+                </div>
+
+                <div class="form-group" style="margin-top: 10px;">
+                    <label for="payment-mode" style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 5px; display:block;">Payment Method</label>
+                    <select id="payment-mode" class="form-control">
+                        <option value="UPI">UPI</option>
+                        <option value="Card">Card</option>
+                        <option value="Net Banking">Net Banking</option>
+                    </select>
+                </div>
+
+                <div id="hold-countdown" role="status" aria-live="polite" style="text-align:center;color:var(--gold);font-size:0.9rem;margin-top:12px;"></div>
+
+                <button id="pay-btn" class="btn-checkout" style="width: 100%; margin-top: 10px;" onclick="confirmBooking()">
+                    Confirm & Pay
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script>
+        const showId = sessionStorage.getItem('booking_showId');
+        const holdId = sessionStorage.getItem('booking_holdId');
+        const holdExpiresAt = sessionStorage.getItem('booking_holdExpiresAt');
+        const idempotencyKey = sessionStorage.getItem('booking_idempotencyKey');
+        const selectedSeats = JSON.parse(sessionStorage.getItem('booking_seats') || '[]');
+        const seatsTotal = parseInt(sessionStorage.getItem('booking_seatsTotal') || '0');
+        
+        if (!showId || !holdId || !idempotencyKey || selectedSeats.length === 0) {
+            window.location.href = '/';
+        }
+
+        let foodItems = [];
+        let cart = {}; // itemId -> quantity
+
+        async function loadFood() {
+            try {
+                const result = await api.getFood();
+                if (result.error) throw new Error(result.error);
+                foodItems = result;
+                renderFood();
+                updateSummary();
+            } catch(e) {
+                console.error(e);
+                renderError(document.getElementById('food-container'), e.message || 'Food menu could not be loaded.', loadFood);
+            }
+        }
+
+        function renderFood() {
+            const container = document.getElementById('food-container');
+            container.innerHTML = '';
+
+            const categories = {};
+            foodItems.forEach(item => {
+                if(!categories[item.category]) categories[item.category] = [];
+                categories[item.category].push(item);
+            });
+
+            for (const [cat, items] of Object.entries(categories)) {
+                let html = `<h3 style="font-family: 'Space Grotesk'; font-size: 1.5rem; margin: 30px 0 15px; color: var(--gold);">${escapeHtml(cat)}</h3>`;
+                html += `<div class="food-grid">`;
+                
+                items.forEach(item => {
+                    const qty = cart[item.item_id] || 0;
+                    html += `
+                        <div class="food-card">
+                            <img src="${safeImageUrl(item.image_url)}" alt="${escapeHtml(item.name)}" class="food-img" loading="lazy">
+                            <div class="food-info">
+                                <div class="food-name">${escapeHtml(item.name)}</div>
+                                <div class="food-desc">${escapeHtml(item.description)}</div>
+                                <div class="food-controls">
+                                    <div class="food-price">₹${item.price}</div>
+                                    <div class="quantity-ctrl">
+                                        <button type="button" class="qty-btn" aria-label="Remove one ${escapeHtml(item.name)}" onclick="updateCart(${item.item_id}, -1)">−</button>
+                                        <output class="qty" id="qty-${item.item_id}" aria-live="polite">${qty}</output>
+                                        <button type="button" class="qty-btn" aria-label="Add one ${escapeHtml(item.name)}" onclick="updateCart(${item.item_id}, 1)">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                html += `</div>`;
+                container.innerHTML += html;
+            }
+        }
+
+        function updateCart(itemId, change) {
+            if(!cart[itemId]) cart[itemId] = 0;
+            cart[itemId] += change;
+            if(cart[itemId] < 0) cart[itemId] = 0;
+            const item = foodItems.find(food => food.item_id == itemId);
+            if (item && cart[itemId] > item.stock_quantity) {
+                cart[itemId] = item.stock_quantity;
+                showToast(`Only ${item.stock_quantity} in stock`, 'error');
+            }
+            
+            document.getElementById(`qty-${itemId}`).textContent = cart[itemId];
+            updateSummary();
+        }
+
+        function updateSummary() {
+            // Render Seats Info
+            const seatDiv = document.getElementById('seat-summary');
+            seatDiv.innerHTML = `
+                <div style="display:flex; justify-content:space-between; margin-bottom: 5px; color: var(--text-secondary);">
+                    <span>Seats: ${selectedSeats.join(', ')}</span>
+                    <span style="color: white; font-weight: 700;">₹${seatsTotal}</span>
+                </div>
+            `;
+
+            // Render Food Info
+            const foodDiv = document.getElementById('food-summary');
+            let foodTotal = 0;
+            let foodHtml = '';
+            
+            foodItems.forEach(item => {
+                const qty = cart[item.item_id] || 0;
+                if(qty > 0) {
+                    const subtotal = qty * item.price;
+                    foodTotal += subtotal;
+                    foodHtml += `
+                        <div style="display:flex; justify-content:space-between; margin-bottom: 10px; font-size: 0.95rem;">
+                            <span style="color: var(--text-secondary);">${qty}x ${escapeHtml(item.name)}</span>
+                            <span style="color: white; font-weight: 600;">₹${subtotal}</span>
+                        </div>
+                    `;
+                }
+            });
+
+            if (foodHtml) {
+                foodDiv.innerHTML = foodHtml;
+            } else {
+                foodDiv.innerHTML = `<div style="color: rgba(255,255,255,0.3); text-align: center; font-size: 0.9rem; margin-top: 10px;">No Food & Beverage added.</div>`;
+            }
+
+            // Grand Total
+            const grandTotal = seatsTotal + foodTotal;
+            document.getElementById('grand-total').textContent = `₹${grandTotal}`;
+        }
+
+        async function confirmBooking() {
+            await session.ready;
+            const u = session.user;
+            if (!u) { showToast('Please login first', 'error'); location.href = '/auth.html'; return; }
+            
+            const payMode = document.getElementById('payment-mode').value;
+            const estimate = document.getElementById('grand-total').textContent;
+            const approved = await confirmAction({
+                title: 'Confirm mock payment',
+                message: `${estimate} is the current subtotal. The server will validate stock, apply any valid coupon, then add the ₹20 convenience fee and GST before recording this mock payment. Continue with ${payMode}?`,
+                confirmLabel: 'Confirm & Pay'
+            });
+            if (!approved) return;
+            const btn = document.getElementById('pay-btn');
+            
+            btn.disabled = true; 
+            btn.innerHTML = 'Processing...';
+
+            // Build food array
+            const foodArray = [];
+            for (const [itemId, qty] of Object.entries(cart)) {
+                if(qty > 0) {
+                    const item = foodItems.find(f => f.item_id == itemId);
+                    foodArray.push({ item_id: parseInt(itemId), quantity: qty });
+                }
+            }
+
+            const res = await api.post('/orders', {
+                hold_id: holdId,
+                idempotency_key: idempotencyKey,
+                payment_mode: payMode,
+                coupon_code: document.getElementById('coupon-code').value.trim(),
+                food_items: foodArray
+            });
+
+            if (!res.error) {
+                showToast(`Booking confirmed · Paid ₹${Number(res.total_amount).toLocaleString('en-IN')}`, 'success');
+                ['booking_showId','booking_seats','booking_seatsTotal','booking_holdId','booking_holdExpiresAt','booking_idempotencyKey']
+                    .forEach(key => sessionStorage.removeItem(key));
+                setTimeout(() => location.href = '/bookings.html', 2000);
+            } else {
+                showToast(res.error, 'error');
+                btn.disabled = false; 
+                btn.innerHTML = 'Confirm & Pay';
+            }
+        }
+
+        function updateHoldCountdown() {
+            const countdown = document.getElementById('hold-countdown');
+            const remaining = new Date(holdExpiresAt).getTime() - Date.now();
+            if (!Number.isFinite(remaining) || remaining <= 0) {
+                countdown.textContent = 'Seat hold expired. Please select seats again.';
+                document.getElementById('pay-btn').disabled = true;
+                return;
+            }
+            const minutes = Math.floor(remaining / 60000);
+            const seconds = Math.floor((remaining % 60000) / 1000);
+            countdown.textContent = `Seats held for ${minutes}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        async function releaseHoldAndReturn() {
+            document.getElementById('pay-btn').disabled = true;
+            await api.delete(`/holds/${encodeURIComponent(holdId)}`);
+            ['booking_holdId','booking_holdExpiresAt','booking_idempotencyKey'].forEach(key => sessionStorage.removeItem(key));
+            location.href = `/seats.html?show_id=${encodeURIComponent(showId)}`;
+        }
+
+        loadFood();
+        updateHoldCountdown();
+        setInterval(updateHoldCountdown, 1000);
+    </script>
+</body>
+</html>

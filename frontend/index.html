@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartFlix — Movie Booking Portfolio</title>
+    <meta name="description" content="Browse movies, compare show times, hold seats and book cinema tickets with SmartFlix.">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar" id="navbar" aria-label="Primary navigation">
+        <a href="/" class="brand" aria-label="SmartFlix home">Smart<span>Flix</span></a>
+        <div class="nav-controls">
+            <label class="sr-only" for="search-input">Search movies or genres</label>
+            <input type="search" id="search-input" class="search-input" placeholder="Try: highly rated sci-fi under 2 hours" autocomplete="off">
+            <button type="button" id="smart-search-btn" class="btn btn-primary btn-sm">Smart search</button>
+            <label class="sr-only" for="city-selector">Choose city</label>
+            <select id="city-selector" class="city-selector">
+                <option value="">All cities</option>
+            </select>
+            <div class="nav-links" id="auth-area"><a href="/auth.html" class="btn-login">Login</a></div>
+        </div>
+    </nav>
+
+    <header class="hero" id="hero-banner">
+        <div class="hero-content">
+            <div class="hero-genre" id="hero-genre">Now Showing</div>
+            <h1 id="hero-title">Find a movie.<br>Book a real show.</h1>
+            <p id="hero-desc">Compare scheduled shows, hold seats for five minutes and see the server-calculated price before confirmation.</p>
+            <div class="hero-actions">
+                <a href="#movies-container" class="btn-primary" id="hero-btn">Browse Movies</a>
+                <div class="hero-rating" id="hero-rating" aria-label="Catalogue rating">
+                    <span class="rating-stars" aria-hidden="true">★★★★★</span>
+                    <span class="rating-text">Top rated in catalogue</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content">
+        <section class="personalized-section" id="personalized-section" aria-labelledby="personalized-title">
+            <div class="recommendation-heading">
+                <div><span class="eyebrow" id="recommendation-model-label">Hybrid recommendations</span><h2 class="genre-title" id="personalized-title">Picked for you</h2><p id="personalized-description"></p><div class="model-summary" id="recommendation-model-summary"></div></div>
+                <a href="/profile.html" class="btn btn-secondary btn-sm" id="preference-link">Tune preferences</a>
+            </div>
+            <div class="movie-row" id="personalized-movies"><div class="spinner" aria-label="Loading recommendations"></div></div>
+        </section>
+        <div id="search-interpretation" class="search-interpretation" role="status" aria-live="polite"></div>
+        <div class="category-tabs-wrapper">
+            <div class="category-tabs" id="category-tabs" role="group" aria-label="Filter movies by genre">
+                <button type="button" class="cat-tab active" data-filter="all" aria-pressed="true">All Movies</button>
+            </div>
+        </div>
+        <div id="movies-container" aria-live="polite"><div class="spinner" aria-label="Loading movies"></div></div>
+
+        <section class="why-strip" aria-labelledby="why-title">
+            <h2 class="why-title" id="why-title">What this project demonstrates</h2>
+            <div class="why-items">
+                <article class="why-item">
+                    <div class="why-icon" aria-hidden="true">💺</div>
+                    <div class="why-label">Explainable Seat Picks</div>
+                    <div class="why-desc">A preference-based scorer recommends available adjacent seats and explains why.</div>
+                </article>
+                <article class="why-item">
+                    <div class="why-icon" aria-hidden="true">⏱</div>
+                    <div class="why-label">Server Seat Holds</div>
+                    <div class="why-desc">A five-minute hold prevents another user taking your selected seats.</div>
+                </article>
+                <article class="why-item">
+                    <div class="why-icon" aria-hidden="true">🔒</div>
+                    <div class="why-label">Atomic Checkout</div>
+                    <div class="why-desc">Orders, seats, food stock and mock payment records update in one transaction.</div>
+                </article>
+                <article class="why-item">
+                    <div class="why-icon" aria-hidden="true">🧾</div>
+                    <div class="why-label">Server Pricing</div>
+                    <div class="why-desc">The backend calculates coupons, fees and GST instead of trusting the browser.</div>
+                </article>
+                <article class="why-item">
+                    <div class="why-icon" aria-hidden="true">🍿</div>
+                    <div class="why-label">Inventory-aware Add-ons</div>
+                    <div class="why-desc">Food quantities are validated and decremented during checkout.</div>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <div class="footer-brand">
+                <div class="brand footer-logo">Smart<span>Flix</span></div>
+                <p>A portfolio cinema-booking system demonstrating transactional seat holds, role-based access and server-authoritative checkout.</p>
+            </div>
+            <div class="footer-col">
+                <div class="footer-col-title">Explore</div>
+                <a href="/">Now Showing</a>
+                <a href="/bookings.html">My Bookings</a>
+            </div>
+            <div class="footer-col">
+                <div class="footer-col-title">Account</div>
+                <a href="/auth.html">Login / Register</a>
+                <a href="/profile.html">Profile</a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>© 2026 SmartFlix · Portfolio project, not a commercial ticketing service.</span>
+            <span>Movie imagery from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a> · Not endorsed or certified by TMDB.</span>
+        </div>
+    </footer>
+
+    <div id="toast" class="toast"></div>
+    <script src="/js/api.js"></script>
+    <script>
+        let allMovies = [];
+        let currentFilter = 'all';
+        let searchTimer;
+
+        window.addEventListener('scroll', () => {
+            document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
+        }, { passive: true });
+
+        async function loadCities() {
+            const cities = await api.getCities();
+            if (cities.error || !Array.isArray(cities)) return;
+            const selector = document.getElementById('city-selector');
+            const saved = localStorage.getItem('smb_city') || '';
+            cities.forEach(({ city }) => {
+                const option = document.createElement('option');
+                option.value = city;
+                option.textContent = city;
+                option.selected = city === saved;
+                selector.appendChild(option);
+            });
+            selector.addEventListener('change', event => {
+                if (event.target.value) localStorage.setItem('smb_city', event.target.value);
+                else localStorage.removeItem('smb_city');
+            });
+        }
+
+        async function loadMovies() {
+            const container = document.getElementById('movies-container');
+            renderCardSkeletons(container, 5);
+            const result = await api.get('/movies');
+            if (result.error || !Array.isArray(result)) {
+                renderError(container, result.error || 'Movies could not be loaded.', loadMovies);
+                return;
+            }
+            allMovies = result;
+            updateHero();
+            buildGenreTabs();
+            renderMovies();
+        }
+
+        function updateHero() {
+            const movie = [...allMovies].sort((a, b) => Number(b.rating) - Number(a.rating))[0];
+            if (!movie) return;
+            const hero = document.getElementById('hero-banner');
+            hero.style.backgroundImage = `url('${safeImageUrl(movie.poster_url)}')`;
+            document.getElementById('hero-title').textContent = movie.movie_name;
+            document.getElementById('hero-genre').textContent = movie.genre;
+            document.getElementById('hero-desc').textContent = `${movie.duration_min} min · ${movie.language} · ${movie.rating}/10`;
+            const button = document.getElementById('hero-btn');
+            button.href = `/shows.html?movie_id=${movie.movie_id}`;
+            button.textContent = 'View Shows';
+            const stars = Math.max(0, Math.min(5, Math.round(Number(movie.rating) / 2)));
+            document.querySelector('.rating-stars').textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+        }
+
+        function buildGenreTabs() {
+            const tabs = document.getElementById('category-tabs');
+            tabs.replaceChildren();
+            ['all', ...new Set(allMovies.map(movie => movie.genre).filter(Boolean))].sort((a, b) => a === 'all' ? -1 : a.localeCompare(b)).forEach(genre => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `cat-tab${genre === currentFilter ? ' active' : ''}`;
+                button.textContent = genre === 'all' ? 'All Movies' : genre;
+                button.setAttribute('aria-pressed', String(genre === currentFilter));
+                button.addEventListener('click', () => {
+                    currentFilter = genre;
+                    buildGenreTabs();
+                    renderMovies(document.getElementById('search-input').value);
+                });
+                tabs.appendChild(button);
+            });
+        }
+
+        function movieCard(movie, recommendation = false) {
+            const reason = recommendation && movie.reasons?.length ? `<div class="recommendation-reason">Because it ${escapeHtml(movie.reasons[0])}</div>` : '';
+            return `<a class="movie-card" data-movie-id="${movie.movie_id}" data-recommended="${recommendation}" href="/shows.html?movie_id=${movie.movie_id}" aria-label="View shows for ${escapeHtml(movie.movie_name)}">
+                <img src="${posterImageUrl(movie.poster_url)}" alt="Poster for ${escapeHtml(movie.movie_name)}" class="movie-poster" loading="lazy" width="230" height="345">
+                <div class="movie-badge">${escapeHtml(movie.language || 'N/A')}</div>
+                <div class="movie-info">
+                    <div class="movie-title">${escapeHtml(movie.movie_name)}</div>
+                    <div class="movie-meta"><span>${escapeHtml(movie.genre)}</span><span>★ ${Number(movie.rating).toFixed(1)}</span></div>
+                    <div class="movie-duration">${Number(movie.duration_min)} min</div>
+                    ${reason}
+                </div>
+            </a>`;
+        }
+
+        async function loadPersonalizedMovies() {
+            await session.ready;
+            const city = localStorage.getItem('smb_city') || '';
+            const container = document.getElementById('personalized-movies');
+            renderCardSkeletons(container, 5);
+            const result = await api.get(`/recommendations/movies?limit=12&city=${encodeURIComponent(city)}`);
+            if (result.error || !result.items?.length) {
+                renderError(container, result.error || 'No recommendations are available yet.', loadPersonalizedMovies);
+                return;
+            }
+            document.getElementById('personalized-title').textContent = result.personalization_enabled ? 'Picked for you' : 'Popular and highly rated';
+            document.getElementById('recommendation-model-label').textContent = result.personalization_enabled ? 'Hybrid AI recommendations' : 'Cold-start recommendations';
+            document.getElementById('personalized-description').textContent = result.personalization_enabled
+                ? 'Ranked from your preferences, activity, booking patterns and similar viewers.'
+                : session.user ? 'Personalization is off. These rankings use catalogue rating and booking popularity.' : 'Sign in and choose preferences to personalize this row.';
+            const model = result.model || {};
+            const modelSummary = document.getElementById('recommendation-model-summary');
+            modelSummary.innerHTML = `<span>${escapeHtml(model.name || 'SmartFlix Ranker')}</span><span>${Number(model.user_interactions) || 0} taste signals</span><span>${Number(model.collaborative_neighbors) || 0} similar viewers</span>`;
+            document.getElementById('preference-link').textContent = result.personalization_enabled ? 'Tune preferences' : 'Enable personalization';
+            container.innerHTML = result.items.map(movie => movieCard(movie, true)).join('');
+            if (session.user && result.personalization_enabled) {
+                await Promise.all(result.items.slice(0, 12).map(movie => api.post('/behavior-events', {
+                    event_type: 'recommendation_impression', movie_id: movie.movie_id, metadata: { surface: 'home' }
+                })));
+            }
+        }
+
+        async function runSmartSearch() {
+            clearTimeout(searchTimer);
+            const input = document.getElementById('search-input');
+            const query = input.value.trim();
+            if (query.length < 2) { showToast('Enter at least two characters', 'error'); return; }
+            const container = document.getElementById('movies-container');
+            const status = document.getElementById('search-interpretation');
+            container.innerHTML = '<div class="spinner" aria-label="Interpreting search"></div>';
+            status.textContent = 'Interpreting your search…';
+            const city = localStorage.getItem('smb_city') || '';
+            const result = await api.get(`/movies/search/natural?q=${encodeURIComponent(query)}&city=${encodeURIComponent(city)}`);
+            if (result.error) { renderError(container, result.error, runSmartSearch); status.textContent = ''; return; }
+            status.innerHTML = `<strong>Smart search understood:</strong> ${escapeHtml(result.interpretation)}`;
+            if (!result.items.length) {
+                container.innerHTML = '<div class="empty-state"><h3>No matching scheduled shows</h3><p>Remove a location, time or rating constraint and try again.</p></div>';
+            } else {
+                container.innerHTML = `<section class="genre-section"><h2 class="genre-title">Smart search results</h2><div class="movie-row">${result.items.map(movie => movieCard(movie)).join('')}</div></section>`;
+            }
+            if (session.user) api.post('/behavior-events', { event_type: 'search', metadata: { query, intent: result.intent } });
+        }
+
+        function renderMovies(query = '') {
+            const container = document.getElementById('movies-container');
+            const normalized = query.trim().toLowerCase();
+            let movies = allMovies.filter(movie => !normalized || movie.movie_name.toLowerCase().includes(normalized) || movie.genre.toLowerCase().includes(normalized));
+            if (currentFilter !== 'all') movies = movies.filter(movie => movie.genre === currentFilter);
+            if (!movies.length) {
+                container.innerHTML = `<div class="empty-state"><h3>No movies found</h3><p>Try a different title, genre or filter.</p></div>`;
+                return;
+            }
+            const groups = Object.groupBy ? Object.groupBy(movies, movie => movie.genre) : movies.reduce((acc, movie) => ((acc[movie.genre] ||= []).push(movie), acc), {});
+            container.replaceChildren();
+            Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).forEach(([genre, genreMovies]) => {
+                const section = document.createElement('section');
+                section.className = 'genre-section';
+                section.innerHTML = `<h2 class="genre-title">${escapeHtml(genre)}</h2><div class="movie-row">${genreMovies.slice(0, 12).map(movieCard).join('')}</div>`;
+                container.appendChild(section);
+            });
+        }
+
+        document.getElementById('search-input').addEventListener('input', event => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => renderMovies(event.target.value), 180);
+        });
+        document.getElementById('search-input').addEventListener('keydown', event => {
+            if (event.key === 'Enter') { event.preventDefault(); runSmartSearch(); }
+        });
+        document.getElementById('smart-search-btn').addEventListener('click', runSmartSearch);
+        document.addEventListener('click', event => {
+            const card = event.target.closest('.movie-card');
+            if (!card || !session.user || !navigator.sendBeacon) return;
+            const payload = {
+                event_type: card.dataset.recommended === 'true' ? 'recommendation_click' : 'movie_view',
+                movie_id: Number(card.dataset.movieId), metadata: { surface: card.dataset.recommended === 'true' ? 'home_recommendations' : 'catalogue' }
+            };
+            navigator.sendBeacon('/api/behavior-events', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+        });
+        loadCities();
+        loadMovies();
+        loadPersonalizedMovies();
+    </script>
+</body>
+</html>

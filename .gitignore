@@ -1,0 +1,21 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+coverage/
+.nyc_output/
+dist/
+
+# Local/exported report copies with device-generated names
+DOC-*.pdf
+
+# Local database/runtime artifacts
+*.sqlite
+*.sqlite3
+*.db
+
+# IDE settings
+.idea/
+.vscode/

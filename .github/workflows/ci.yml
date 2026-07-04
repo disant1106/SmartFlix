@@ -1,0 +1,69 @@
+name: SmartFlix CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smartflix-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root_test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot_test_password --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      NODE_ENV: test
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root_test_password
+      DB_NAME: smart_movie_booking
+      TRUST_PROXY: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Install MySQL client
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+
+      - name: Create and migrate test database
+        working-directory: backend
+        run: |
+          mysql -h 127.0.0.1 -uroot -proot_test_password < schema.sql
+          npm run seed
+          npm run migrate:phase2
+          npm run migrate:phase3
+          npm run migrate:phase7
+          npm run migrate:phase9
+
+      - name: Verify application
+        working-directory: backend
+        run: npm run verify
+
+      - name: Build production container
+        run: docker build --tag smartflix:ci .

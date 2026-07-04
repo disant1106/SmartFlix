@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 750" role="img" aria-labelledby="title description">
+  <title id="title">SmartFlix poster placeholder</title>
+  <desc id="description">Poster artwork is not available for this movie.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120427"/>
+      <stop offset="0.55" stop-color="#321050"/>
+      <stop offset="1" stop-color="#061c2d"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#ff007f"/>
+      <stop offset="1" stop-color="#00f0ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="500" height="750" fill="url(#background)"/>
+  <g opacity=".12" fill="none" stroke="#fff">
+    <circle cx="420" cy="110" r="150"/>
+    <circle cx="70" cy="650" r="180"/>
+  </g>
+  <g transform="translate(170 245)">
+    <rect width="160" height="120" rx="18" fill="none" stroke="url(#accent)" stroke-width="9"/>
+    <path d="M67 34 117 60 67 88Z" fill="#fff"/>
+  </g>
+  <text x="250" y="435" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif" font-size="42" font-weight="700">SMARTFLIX</text>
+  <rect x="155" y="465" width="190" height="5" rx="3" fill="url(#accent)"/>
+  <text x="250" y="520" text-anchor="middle" fill="#bcb3c8" font-family="Arial, sans-serif" font-size="22">POSTER UNAVAILABLE</text>
+</svg>

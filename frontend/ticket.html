@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>Ticket - SmartFlix</title><link rel="stylesheet" href="/css/style.css">
+    <style>.ticket-page{padding:8rem 1rem 3rem;max-width:760px;margin:auto}.ticket-card{background:white;color:#111;border-radius:24px;padding:2rem;display:grid;grid-template-columns:1fr 280px;gap:25px}.ticket-card img{width:280px}.ticket-card h1{color:#cc0c39}.ticket-line{margin:.7rem 0}@media(max-width:700px){.ticket-card{grid-template-columns:1fr;text-align:center}.ticket-card img{margin:auto;max-width:100%}}</style>
+</head>
+<body><nav class="navbar"><a href="/" class="brand">Smart<span>Flix</span></a><div id="auth-area"></div></nav>
+<main class="ticket-page"><div id="ticket-content"><div class="spinner"></div></div></main><div id="toast" class="toast"></div>
+<script src="/js/api.js"></script><script>
+async function loadTicket(){await session.ready;if(!session.user){location.href='/auth.html';return}const id=new URLSearchParams(location.search).get('order_id');const result=await api.get(`/orders/${encodeURIComponent(id)}/ticket`);const box=document.getElementById('ticket-content');if(result.error){box.innerHTML=`<div class="empty-state"><h3>Ticket unavailable</h3><p>${escapeHtml(result.error)}</p></div>`;return}const order=result.order,seat=order.seats[0];box.innerHTML=`<div class="ticket-card"><div><h1>${escapeHtml(seat.movie_name)}</h1><div class="ticket-line"><strong>${escapeHtml(seat.theatre_name)}</strong> · ${escapeHtml(seat.screen_name)}</div><div class="ticket-line">${new Date(seat.starts_at).toLocaleString('en-IN')}</div><div class="ticket-line">Seats: <strong>${order.seats.map(s=>escapeHtml(s.seat_number)).join(', ')}</strong></div><div class="ticket-line">Order: ${escapeHtml(order.public_id)}</div><div class="ticket-line">Total: ₹${Number(order.total_amount).toLocaleString('en-IN')}</div></div><img id="ticket-qr" alt="Booking QR code"></div>`;document.getElementById('ticket-qr').src=result.qr_data_url}
+loadTicket();
+</script></body></html>

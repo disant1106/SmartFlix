@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Seats - SmartFlix</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <nav class="navbar" id="navbar">
+        <a href="/" class="brand">Smart<span>Flix</span></a>
+        <div class="nav-controls">
+            <div class="nav-links" id="auth-area"></div>
+        </div>
+    </nav>
+
+    <div class="container-inner" style="padding-top: 9rem;">
+        <div class="section-header">
+            <div>
+                <button type="button" class="back-link" onclick="history.back()">&larr; Back to Shows</button>
+                <h2 class="genre-title" id="page-title">Select Your Seats</h2>
+            </div>
+        </div>
+
+        <div class="recommendation-panel">
+            <div class="recommendation-copy">
+                <span class="eyebrow">Preference-based recommendation</span>
+                <h3>Find seats that fit your movie plan</h3>
+                <p>A deterministic scoring rule ranks currently available seats and explains the result.</p>
+            </div>
+
+            <div class="preference-grid" id="preference-grid">
+                <label class="preference-chip">
+                    <input type="checkbox" value="better_viewing" onchange="onPreferenceChange()">
+                    <span>Better viewing experience</span>
+                </label>
+                <label class="preference-chip">
+                    <input type="checkbox" value="avoid_loud_sound" onchange="onPreferenceChange()">
+                    <span>Avoid loud sound</span>
+                </label>
+                <label class="preference-chip">
+                    <input type="checkbox" value="eye_strain" onchange="onPreferenceChange()">
+                    <span>Eye strain</span>
+                </label>
+                <label class="preference-chip">
+                    <input type="checkbox" value="elderly" onchange="onPreferenceChange()">
+                    <span>Elderly users</span>
+                </label>
+                <label class="preference-chip">
+                    <input type="checkbox" value="family" onchange="onPreferenceChange()">
+                    <span>Family seating</span>
+                </label>
+                <label class="preference-chip">
+                    <input type="checkbox" value="couple" onchange="onPreferenceChange()">
+                    <span>Couple seating</span>
+                </label>
+            </div>
+
+            <div class="recommendation-actions">
+                <label class="seat-count-field">
+                    <span>Seats</span>
+                    <input id="recommend-count" type="number" min="1" max="8" value="2">
+                </label>
+                <button id="recommend-btn" class="btn-outline-action" onclick="loadRecommendations()">Recommend Seats</button>
+            </div>
+
+            <div id="recommendation-result" class="recommendation-result empty">
+                Select preferences to get a recommendation.
+            </div>
+        </div>
+        
+        <div class="screen-container">
+            <div class="screen"></div>
+            
+            <div class="seat-map-wrapper">
+                <div id="seat-map" class="seat-map" aria-label="Seat map" aria-live="polite">
+                    <div class="spinner">Loading Seats...</div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: center; gap: 30px; margin-top: 40px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 10px;"><div class="seat" style="pointer-events:none;"></div> Silver</div>
+                <div style="display: flex; align-items: center; gap: 10px;"><div class="seat gold" style="pointer-events:none;"></div> Gold</div>
+                <div style="display: flex; align-items: center; gap: 10px;"><div class="seat platinum" style="pointer-events:none;"></div> Platinum</div>
+                <div style="display: flex; align-items: center; gap: 10px;"><div class="seat recommended" style="pointer-events:none;"></div> Recommended</div>
+                <div style="display: flex; align-items: center; gap: 10px;"><div class="seat selected" style="pointer-events:none;"></div> Selected</div>
+                <div style="display: flex; align-items: center; gap: 10px;"><div class="seat booked" style="pointer-events:none;"></div> Booked</div>
+            </div>
+        </div>
+
+        <div id="booking-summary" class="summary-panel" style="display:none;">
+            <div class="summary-details">
+                <h3>🎟 Booking Summary</h3>
+                <div id="summary-content" style="margin-top: 10px; font-family: 'Outfit';"></div>
+            </div>
+            <button id="next-btn" class="btn-checkout" onclick="proceedToFood()">
+                Add Food & Bev &rarr;
+            </button>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const showId = params.get('show_id');
+        let allSeats = [], selectedSeats = [], recommendedSeats = [], showInfo = null, activeRecommendationId = null;
+
+        async function loadSeats() {
+            try {
+                const [seats, shows] = await Promise.all([
+                    api.get(`/seats?show_id=${showId}`),
+                    api.get(`/shows?show_id=${showId}`)
+                ]);
+                if (seats.error || shows.error) throw new Error(seats.error || shows.error);
+                allSeats = seats;
+                showInfo = shows[0];
+                
+                if (showInfo) {
+                    document.getElementById('page-title').textContent = `${showInfo.movie_name} - ${showInfo.show_time}`;
+                }
+                
+                renderSeats();
+            } catch (err) {
+                console.error(err);
+                renderError(document.getElementById('seat-map'), err.message || 'Seat data could not be loaded.', loadSeats);
+            }
+        }
+
+        function renderSeats() {
+            const map = document.getElementById('seat-map');
+            const categories = { Silver: [], Gold: [], Platinum: [] };
+            allSeats.forEach(s => { if (categories[s.seat_category]) categories[s.seat_category].push(s); });
+            const catMultiplier = { Silver: 1.0, Gold: 1.5, Platinum: 2.0 };
+            const basePrice = showInfo ? showInfo.effective_price : 0;
+
+            map.innerHTML = Object.entries(categories).map(([cat, seats]) => {
+                if (!seats.length) return '';
+                const price = Math.round(basePrice * catMultiplier[cat]);
+                return `
+                    <section class="seat-group" aria-labelledby="seat-group-${cat}">
+                        <h4 id="seat-group-${cat}">${cat.toUpperCase()} — ₹${price}</h4>
+                        <div class="seat-grid">
+                            ${seats.map(s => {
+                                const isBooked = s.status !== 'available';
+                                const isSelected = selectedSeats.includes(s.seat_number);
+                                let cls = 'seat';
+                                if (cat === 'Gold') cls += ' gold';
+                                if (cat === 'Platinum') cls += ' platinum';
+                                if (isBooked) cls += ' booked';
+                                else if (isSelected) cls += ' selected';
+                                else if (recommendedSeats.includes(s.seat_number)) cls += ' recommended';
+                                const state = isBooked ? 'unavailable' : isSelected ? 'selected' : 'available';
+                                return `<button type="button" class="${cls}" aria-label="${cat} seat ${s.seat_number}, ${state}" aria-pressed="${isSelected}" ${isBooked ? 'disabled' : ''} onclick="toggleSeat('${s.seat_number}', ${isBooked})">${s.seat_number}</button>`;
+                            }).join('')}
+                        </div>
+                    </section>
+                `;
+            }).join('');
+            updateSummary();
+        }
+
+        function getSelectedPreferences() {
+            return Array.from(document.querySelectorAll('#preference-grid input:checked')).map(input => input.value);
+        }
+
+        function onPreferenceChange() {
+            const prefs = getSelectedPreferences();
+            const countInput = document.getElementById('recommend-count');
+            let count = parseInt(countInput.value, 10) || 1;
+            if (prefs.includes('couple')) count = Math.max(count, 2);
+            if (prefs.includes('family')) count = Math.max(count, 4);
+            countInput.value = Math.min(count, 8);
+        }
+
+        function escapeHtml(value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        async function loadRecommendations() {
+            if (activeRecommendationId) {
+                api.patch(`/recommendations/seats/${encodeURIComponent(activeRecommendationId)}/outcome`, { accepted: false });
+                activeRecommendationId = null;
+            }
+            const prefs = getSelectedPreferences();
+            const count = Math.min(Math.max(parseInt(document.getElementById('recommend-count').value, 10) || 1, 1), 8);
+            const resultBox = document.getElementById('recommendation-result');
+            const btn = document.getElementById('recommend-btn');
+
+            btn.disabled = true;
+            btn.textContent = 'Finding...';
+            resultBox.className = 'recommendation-result';
+            resultBox.textContent = 'Checking available seats...';
+
+            try {
+                const result = await api.post('/recommendations/seats', {
+                    show_id: Number(showId), count, preferences: prefs.join(',')
+                });
+
+                if (result.error) {
+                    recommendedSeats = [];
+                    resultBox.className = 'recommendation-result empty';
+                    resultBox.textContent = result.error;
+                    renderSeats();
+                    return;
+                }
+
+                recommendedSeats = (result.recommended || []).map(seat => seat.seat_number);
+                activeRecommendationId = result.recommendation_id || null;
+                renderSeats();
+
+                if (!recommendedSeats.length) {
+                    resultBox.className = 'recommendation-result empty';
+                    resultBox.textContent = result.reason || 'No available seats match these preferences.';
+                    return;
+                }
+
+                const seatList = result.recommended.map(seat => `
+                    <span class="recommended-seat-pill">${escapeHtml(seat.seat_number)} <small>${escapeHtml(seat.seat_category)}</small></span>
+                `).join('');
+
+                resultBox.className = 'recommendation-result';
+                resultBox.innerHTML = `
+                    <div class="recommendation-seat-row">${seatList}</div>
+                    <p>${escapeHtml(result.reason)}</p>
+                    <button class="btn-apply-recommendation" onclick="applyRecommendedSeats()">Use Recommended Seats</button>
+                `;
+            } catch (err) {
+                console.error(err);
+                recommendedSeats = [];
+                resultBox.className = 'recommendation-result empty';
+                resultBox.textContent = 'Unable to generate recommendations right now.';
+                renderSeats();
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Recommend Seats';
+            }
+        }
+
+        async function applyRecommendedSeats() {
+            if (!recommendedSeats.length) return;
+            selectedSeats = recommendedSeats.filter(sn => {
+                const seat = allSeats.find(s => s.seat_number === sn);
+                return seat && seat.status === 'available';
+            });
+            renderSeats();
+            if (activeRecommendationId) {
+                await api.patch(`/recommendations/seats/${encodeURIComponent(activeRecommendationId)}/outcome`, { accepted: true });
+                activeRecommendationId = null;
+            }
+            showToast('Recommended seats selected', 'success');
+        }
+
+        function toggleSeat(seatNum, isBooked) {
+            if (isBooked) return;
+            if (activeRecommendationId) {
+                api.patch(`/recommendations/seats/${encodeURIComponent(activeRecommendationId)}/outcome`, { accepted: false });
+                activeRecommendationId = null;
+            }
+            const idx = selectedSeats.indexOf(seatNum);
+            if (idx > -1) { selectedSeats.splice(idx, 1); }
+            else { selectedSeats.push(seatNum); }
+            renderSeats();
+        }
+
+        function updateSummary() {
+            const box = document.getElementById('booking-summary');
+            const content = document.getElementById('summary-content');
+            if (!selectedSeats.length) { box.style.display = 'none'; return; }
+            
+            box.style.display = 'flex';
+            const basePrice = showInfo ? showInfo.effective_price : 0;
+            const catMult = { Silver: 1.0, Gold: 1.5, Platinum: 2.0 };
+            
+            let total = 0;
+            const rows = selectedSeats.map(sn => {
+                const seat = allSeats.find(s => s.seat_number === sn);
+                const price = Math.round(basePrice * catMult[seat.seat_category]);
+                total += price;
+                return `<div style="display:flex; justify-content:space-between; width: 300px; margin-bottom: 5px; color: var(--text-secondary);">
+                            <span>${sn} (${seat.seat_category})</span>
+                            <span style="color: white; font-weight: 700;">₹${price}</span>
+                        </div>`;
+            }).join('');
+            
+            content.innerHTML = rows + `
+                <div style="display:flex; justify-content:space-between; width: 300px; margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+                    <span style="font-weight:700; color: var(--cyan); font-size: 1.2rem;">Seat Total</span>
+                    <span style="font-weight:900; color: var(--cyan); font-size: 1.3rem;">₹${total}</span>
+                </div>
+            `;
+        }
+
+        async function proceedToFood() {
+            await session.ready;
+            const u = session.user;
+            if (!u) { 
+                showToast('Please login first to continue', 'error'); 
+                setTimeout(() => { location.href = '/auth.html'; }, 1500);
+                return; 
+            }
+            
+            const nextButton = document.getElementById('next-btn');
+            nextButton.disabled = true;
+            nextButton.textContent = 'Holding seats...';
+            const hold = await api.post('/holds', { show_id: Number(showId), seat_numbers: selectedSeats });
+            if (hold.error) {
+                showToast(hold.error, 'error');
+                nextButton.disabled = false;
+                nextButton.innerHTML = 'Add Food & Bev &rarr;';
+                await loadSeats();
+                return;
+            }
+
+            // Save the server-authoritative hold and display-only summary.
+            sessionStorage.setItem('booking_showId', showId);
+            sessionStorage.setItem('booking_seats', JSON.stringify(selectedSeats));
+            sessionStorage.setItem('booking_holdId', hold.hold_id);
+            sessionStorage.setItem('booking_holdExpiresAt', hold.expires_at);
+            sessionStorage.setItem('booking_idempotencyKey', `checkout_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+            
+            // Calculate base price info to pass to food.html
+            const catMult = { Silver: 1.0, Gold: 1.5, Platinum: 2.0 };
+            const basePrice = showInfo ? showInfo.effective_price : 0;
+            let seatsTotal = 0;
+            selectedSeats.forEach(sn => {
+                const seat = allSeats.find(s => s.seat_number === sn);
+                seatsTotal += Math.round(basePrice * catMult[seat.seat_category]);
+            });
+            sessionStorage.setItem('booking_seatsTotal', seatsTotal);
+            
+            location.href = '/food.html';
+        }
+
+        loadSeats();
+    </script>
+</body>
+</html>

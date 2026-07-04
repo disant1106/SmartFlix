@@ -1,0 +1,33 @@
+{
+  "name": "smart-movie-booking-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Smart Movie Ticket Booking System",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env server.js",
+    "seed": "node --env-file-if-exists=.env seed.js",
+    "repair:shows": "node --env-file-if-exists=.env repairShows.js",
+    "clean:catalog": "node --env-file-if-exists=.env cleanCatalog.js",
+    "posters:sync": "node --env-file-if-exists=.env syncPosters.js",
+    "posters:validate": "node --env-file-if-exists=.env syncPosters.js --validate",
+    "migrate:phase2": "node --env-file-if-exists=.env migratePhase2.js",
+    "migrate:phase3": "node --env-file-if-exists=.env migratePhase3.js",
+    "migrate:phase7": "node --env-file-if-exists=.env migratePhase7.js",
+    "migrate:phase9": "node --env-file-if-exists=.env migratePhase9.js",
+    "notifications:process": "node --env-file-if-exists=.env processNotifications.js",
+    "check": "node --check config.js && node --check server.js && node --check src/app.js && node --check src/routes/auth.js && node --check src/routes/catalog.js && node --check src/routes/bookings.js && node --check src/routes/profile.js && node --check src/routes/admin.js && node --check src/routes/recommendations.js && node --check src/services/bookingService.js && node --check src/services/orderService.js && node --check src/services/recommendationService.js && node --check src/services/personalizationService.js && node --check src/services/naturalSearchService.js && node --check src/services/forecastService.js && node --check processNotifications.js && node --check security.js && node --check repairShows.js && node --check cleanCatalog.js && node --check syncPosters.js && node --check migratePhase3.js && node --check migratePhase7.js && node --check migratePhase9.js",
+    "audit": "npm audit --omit=dev",
+    "verify": "npm run check && npm run posters:validate && npm test && npm run audit",
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 test/config.test.js test/security.test.js test/recommendation.test.js test/phase9.test.js test/http.integration.test.js test/booking.integration.test.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "mysql2": "^3.22.3",
+    "qrcode": "^1.5.4"
+  }
+}

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>Profile - SmartFlix</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding-top:9rem;max-width:1100px;margin:auto}
+        .profile-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:2rem}
+        .profile-card h2{margin-bottom:1.5rem}.profile-card label{display:block;color:var(--text-secondary);margin:.8rem 0 .35rem}
+        .profile-card input{width:100%;padding:13px;background:#080810;border:1px solid var(--border);border-radius:10px;color:white}
+        .profile-card select{width:100%;padding:13px;background:#080810;border:1px solid var(--border);border-radius:10px;color:white}
+        .preference-card{grid-column:1/-1}.preference-options{display:flex;flex-wrap:wrap;gap:10px;margin:.5rem 0 1rem}
+        .preference-option{display:flex!important;align-items:center;gap:7px;margin:0!important;padding:9px 13px;border:1px solid var(--border);border-radius:999px;cursor:pointer}
+        .preference-option input{width:auto}.preference-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+        .consent-box{display:flex!important;align-items:flex-start;gap:10px;padding:1rem;border:1px solid var(--cyan);border-radius:12px;margin-top:1.2rem!important}
+        .consent-box input{width:auto;margin-top:4px}
+        @media(max-width:760px){.profile-grid{grid-template-columns:1fr;padding:7rem 1rem 2rem}.preference-fields{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+<nav class="navbar"><a href="/" class="brand">Smart<span>Flix</span></a><div id="auth-area"></div></nav>
+<main class="profile-grid">
+    <form class="profile-card" onsubmit="saveProfile(event)">
+        <h2>Profile</h2>
+        <label for="profile-email">Email</label><input id="profile-email" disabled>
+        <label for="profile-name">Name</label><input id="profile-name" required maxlength="50">
+        <label for="profile-phone">Phone</label><input id="profile-phone" placeholder="Optional">
+        <button class="btn-block" style="margin-top:1.5rem">Save profile</button>
+    </form>
+    <form class="profile-card" onsubmit="changePassword(event)">
+        <h2>Change password</h2>
+        <label for="current-password">Current password</label><input type="password" id="current-password" required>
+        <label for="new-password">New password</label><input type="password" id="new-password" minlength="8" maxlength="128" required>
+        <button class="btn-block" style="margin-top:1.5rem">Update password</button>
+    </form>
+    <form class="profile-card preference-card" id="preferences-form" onsubmit="savePreferences(event)">
+        <h2>Recommendation preferences</h2>
+        <p style="color:var(--text-secondary)">These preferences power explainable movie rankings. Behaviour history is collected only when personalization is enabled.</p>
+        <label>Favourite genres</label>
+        <div class="preference-options" id="genre-preferences">
+            <label class="preference-option"><input type="checkbox" value="Action">Action</label>
+            <label class="preference-option"><input type="checkbox" value="Sci-Fi">Sci-Fi</label>
+            <label class="preference-option"><input type="checkbox" value="Drama">Drama</label>
+            <label class="preference-option"><input type="checkbox" value="Comedy">Comedy</label>
+            <label class="preference-option"><input type="checkbox" value="Thriller">Thriller</label>
+            <label class="preference-option"><input type="checkbox" value="Romance">Romance</label>
+            <label class="preference-option"><input type="checkbox" value="Horror">Horror</label>
+        </div>
+        <label>Preferred languages</label>
+        <div class="preference-options" id="language-preferences">
+            <label class="preference-option"><input type="checkbox" value="English">English</label>
+            <label class="preference-option"><input type="checkbox" value="Hindi">Hindi</label>
+            <label class="preference-option"><input type="checkbox" value="Tamil">Tamil</label>
+            <label class="preference-option"><input type="checkbox" value="Telugu">Telugu</label>
+            <label class="preference-option"><input type="checkbox" value="Malayalam">Malayalam</label>
+            <label class="preference-option"><input type="checkbox" value="Kannada">Kannada</label>
+            <label class="preference-option"><input type="checkbox" value="Bengali">Bengali</label>
+        </div>
+        <div class="preference-fields">
+            <div><label for="preferred-period">Usual show time</label><select id="preferred-period"><option value="any">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option><option value="night">Night</option></select></div>
+            <div><label for="viewing-group">Usually watching with</label><select id="viewing-group"><option value="solo">Solo</option><option value="couple">Partner</option><option value="family">Family</option><option value="friends">Friends</option></select></div>
+            <div><label for="max-duration">Maximum duration</label><input id="max-duration" type="number" min="60" max="360" placeholder="No limit"></div>
+        </div>
+        <label class="consent-box"><input id="personalization-enabled" type="checkbox"><span><strong>Enable personalization</strong><br><small>Allow SmartFlix to use your searches, movie clicks and bookings to improve your recommendations. You can turn this off at any time.</small></span></label>
+        <button class="btn-block" style="margin-top:1.5rem">Save recommendation preferences</button>
+    </form>
+</main>
+<div id="toast" class="toast"></div>
+<script src="/js/api.js"></script>
+<script>
+    async function loadProfile(){await session.ready;if(!session.user){location.href='/auth.html';return}document.getElementById('profile-email').value=session.user.email;document.getElementById('profile-name').value=session.user.name;document.getElementById('profile-phone').value=session.user.phone||'';const result=await api.get('/preferences');if(result.preferences)populatePreferences(result.preferences)}
+    async function saveProfile(event){event.preventDefault();const result=await api.patch('/profile',{name:document.getElementById('profile-name').value,phone:document.getElementById('profile-phone').value});showToast(result.message||result.error,result.error?'error':'success');if(result.user){session.user=result.user;updateNav()}}
+    async function changePassword(event){event.preventDefault();const result=await api.post('/profile/password',{current_password:document.getElementById('current-password').value,new_password:document.getElementById('new-password').value});showToast(result.message||result.error,result.error?'error':'success');if(!result.error)event.target.reset()}
+    function checkedValues(id){return [...document.querySelectorAll(`#${id} input:checked`)].map(input=>input.value)}
+    function populatePreferences(preferences){document.querySelectorAll('#genre-preferences input').forEach(input=>input.checked=preferences.favorite_genres.includes(input.value));document.querySelectorAll('#language-preferences input').forEach(input=>input.checked=preferences.preferred_languages.includes(input.value));document.getElementById('preferred-period').value=preferences.preferred_show_period;document.getElementById('viewing-group').value=preferences.viewing_group;document.getElementById('max-duration').value=preferences.max_duration_min||'';document.getElementById('personalization-enabled').checked=preferences.personalization_enabled}
+    async function savePreferences(event){event.preventDefault();const result=await api.put('/preferences',{favorite_genres:checkedValues('genre-preferences'),preferred_languages:checkedValues('language-preferences'),preferred_show_period:document.getElementById('preferred-period').value,viewing_group:document.getElementById('viewing-group').value,max_duration_min:document.getElementById('max-duration').value||null,personalization_enabled:document.getElementById('personalization-enabled').checked});showToast(result.message||result.error,result.error?'error':'success')}
+    loadProfile();
+</script>
+</body></html>
