@@ -36,7 +36,7 @@ jobs:
       DB_NAME: smart_movie_booking
       TRUST_PROXY: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
